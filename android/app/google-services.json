@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "167384653926",
+    "project_id": "project-8f1fc",
+    "storage_bucket": "project-8f1fc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:167384653926:android:3265237aae5b04194e4da7",
+        "android_client_info": {
+          "package_name": "com.cyberlab.soc.cyberlab"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDK-qgIs_qSJ-eiRSTgRDZ8EtPeGzit7kY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

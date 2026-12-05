@@ -1,0 +1,18 @@
+{
+  "classes": [
+    "Normal Activity",
+    "Brute Force Pattern",
+    "Phishing Pattern",
+    "Suspicious Login",
+    "Privilege Escalation / Exfil"
+  ],
+  "validationAccuracy": 1.0,
+  "datasetSamples": 1500,
+  "features": [
+    "failed_auth_rate",
+    "geo_anomaly_score",
+    "privilege_change_flag",
+    "outbound_data_volume",
+    "phishing_url_risk"
+  ]
+}
