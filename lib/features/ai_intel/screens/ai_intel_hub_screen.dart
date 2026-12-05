@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -37,6 +38,9 @@ class _AiIntelHubScreenState extends ConsumerState<AiIntelHubScreen>
         '[02:14:04] AUTH_FAIL src=185.220.101.42 user=admin | SSH invalid password attempt #12\n'
         '[02:14:19] IDS_TRIGGER src=185.220.101.42 | Threshold exceeded: 12 consecutive SSH failures',
   );
+  String? _scannedImagePath;
+  int? _ocrLineCount;
+  bool _scanningOcr = false;
 
   // Tab 3: NIST NVD Search
   final _cveCtrl = TextEditingController(text: 'OpenSSL');
@@ -85,15 +89,29 @@ class _AiIntelHubScreenState extends ConsumerState<AiIntelHubScreen>
   }
 
   Future<void> _scanWithOcr(ImageSource source) async {
+    setState(() => _scanningOcr = true);
     try {
-      final text = await ref
+      final result = await ref
           .read(ocrServiceProvider)
           .pickAndRecognizeText(source: source);
-      if (text != null && mounted) {
-        setState(() => _logsCtrl.text = text);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Text extracted via ML Kit OCR!')),
-        );
+      if (result != null && mounted) {
+        setState(() {
+          _logsCtrl.text = result.text;
+          _scannedImagePath = result.imagePath;
+          _ocrLineCount = result.lineCount;
+        });
+        await ref
+            .read(aiAnalysisProvider.notifier)
+            .runLocalMlOnly(rawLogs: result.text);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'OCR extracted ${result.lineCount} lines & ran TFLite scan!',
+              ),
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -101,6 +119,8 @@ class _AiIntelHubScreenState extends ConsumerState<AiIntelHubScreen>
           SnackBar(content: Text(e.toString())),
         );
       }
+    } finally {
+      if (mounted) setState(() => _scanningOcr = false);
     }
   }
 
@@ -220,7 +240,7 @@ class _AiIntelHubScreenState extends ConsumerState<AiIntelHubScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Extract text from screenshots with Google ML Kit OCR, classify locally offline via TensorFlow Lite, and compare with Gemini AI.',
+                      'Scan any phishing email, SMS, or log screenshot with ML Kit OCR, classify offline with TensorFlow Lite, or compare with Gemini AI.',
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 12),
@@ -231,6 +251,7 @@ class _AiIntelHubScreenState extends ConsumerState<AiIntelHubScreen>
                             label: 'Camera OCR',
                             icon: Icons.camera_alt_outlined,
                             outlined: true,
+                            isLoading: _scanningOcr,
                             onPressed: () => _scanWithOcr(ImageSource.camera),
                           ),
                         ),
@@ -240,23 +261,69 @@ class _AiIntelHubScreenState extends ConsumerState<AiIntelHubScreen>
                             label: 'Gallery OCR',
                             icon: Icons.photo_library_outlined,
                             outlined: true,
+                            isLoading: _scanningOcr,
                             onPressed: () => _scanWithOcr(ImageSource.gallery),
                           ),
                         ),
                       ],
                     ),
+                    if (_scannedImagePath != null) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.file(
+                              File(_scannedImagePath!),
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
+                                width: 64,
+                                height: 64,
+                                color: AppColors.navSurface,
+                                child: const Icon(
+                                  Icons.image_outlined,
+                                  color: AppColors.lime,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Image scanned successfully (${_ocrLineCount ?? 0} text lines extracted). Review the text below:',
+                              style: const TextStyle(
+                                color: AppColors.lime,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     TextField(
                       controller: _logsCtrl,
                       maxLines: 5,
                       style: AppTheme.monoStyle(fontSize: 12),
                       decoration: const InputDecoration(
-                        labelText: 'Sanitized Logs / Suspicious Message',
+                        labelText: 'Extracted OCR Text / Logs',
                       ),
                     ),
                     const SizedBox(height: 12),
                     CyberButton(
-                      label: 'Run TFLite + Gemini Analysis',
+                      label: 'Classify Offline (TFLite Only)',
+                      icon: Icons.memory_rounded,
+                      outlined: true,
+                      onPressed: () => ref
+                          .read(aiAnalysisProvider.notifier)
+                          .runLocalMlOnly(rawLogs: _logsCtrl.text),
+                    ),
+                    const SizedBox(height: 10),
+                    CyberButton(
+                      label: 'Run TFLite + Gemini AI Analysis',
                       icon: Icons.auto_awesome_rounded,
                       isLoading: aiState.isLoading,
                       onPressed: () => ref
@@ -269,6 +336,16 @@ class _AiIntelHubScreenState extends ConsumerState<AiIntelHubScreen>
                   ],
                 ),
               ),
+              if (aiState.mlError != null) ...[
+                const SizedBox(height: 14),
+                CyberCard(
+                  borderColor: AppColors.thmRed,
+                  child: Text(
+                    aiState.mlError!,
+                    style: const TextStyle(color: AppColors.criticalBright),
+                  ),
+                ),
+              ],
               if (aiState.mlResult != null) ...[
                 const SizedBox(height: 14),
                 CyberCard(
@@ -280,7 +357,7 @@ class _AiIntelHubScreenState extends ConsumerState<AiIntelHubScreen>
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            'TensorFlow Lite (On-Device)',
+                            'TensorFlow Lite (Offline On-Device)',
                             style: TextStyle(
                               color: AppColors.info,
                               fontWeight: FontWeight.w700,
@@ -296,9 +373,95 @@ class _AiIntelHubScreenState extends ConsumerState<AiIntelHubScreen>
                       const SizedBox(height: 8),
                       Text(
                         aiState.mlResult!.isUncertain
-                            ? '${aiState.mlResult!.predictedClass} (Uncertain - Review Manually)'
+                            ? '${aiState.mlResult!.predictedClass} (Uncertain)'
                             : aiState.mlResult!.predictedClass,
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              color: aiState.mlResult!.predictedClass ==
+                                      'Normal Activity'
+                                  ? AppColors.lime
+                                  : AppColors.criticalBright,
+                            ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        aiState.mlResult!.plainExplanation,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Recommended Next Step: ${aiState.mlResult!.recommendedAction}',
+                        style: const TextStyle(
+                          color: AppColors.lime,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Divider(height: 20),
+                      const Text(
+                        'Class Probabilities:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ...aiState.mlResult!.probabilities.entries.map((entry) {
+                        final pct = (entry.value * 100).toStringAsFixed(1);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    entry.key,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  Text(
+                                    '$pct%',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.info,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  value: entry.value.clamp(0.0, 1.0),
+                                  minHeight: 5,
+                                  backgroundColor: AppColors.navSurface,
+                                  color: entry.key ==
+                                          aiState.mlResult!.predictedClass
+                                      ? AppColors.lime
+                                      : AppColors.info.withValues(alpha: 0.45),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: aiState.mlResult!.featureSignals.entries
+                            .map(
+                              (f) => StatusBadge(
+                                label:
+                                    '${f.key}: ${(f.value * 100).toInt()}%',
+                                color: f.value >= 0.5
+                                    ? AppColors.warning
+                                    : AppColors.textSecondary,
+                              ),
+                            )
+                            .toList(),
                       ),
                     ],
                   ),

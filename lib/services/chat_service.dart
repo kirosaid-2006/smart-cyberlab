@@ -24,23 +24,27 @@ class ChatService {
   Future<ConversationModel> ensureGroupRoom(String currentUid) async {
     const roomId = 'soc_global_room';
     final docRef = _convs.doc(roomId);
-    final snap = await docRef.get();
-    if (!snap.exists) {
-      final room = ConversationModel(
-        id: roomId,
-        title: 'SOC Analysts Group Room',
-        type: 'group',
-        participants: [currentUid],
-        lastMessage: 'Welcome to the live SOC discussion channel!',
-        lastMessageAt: DateTime.now(),
-      );
-      await docRef.set(room.toJson());
-      return room;
-    } else {
-      await docRef.update({
-        'participants': FieldValue.arrayUnion([currentUid]),
-      });
-      return ConversationModel.fromJson({...snap.data()!, 'id': snap.id});
+    try {
+      final snap = await docRef.get();
+      if (!snap.exists) {
+        final room = ConversationModel(
+          id: roomId,
+          title: 'SOC Analysts Group Room',
+          type: 'group',
+          participants: [currentUid],
+          lastMessage: 'Welcome to the live SOC discussion channel!',
+          lastMessageAt: DateTime.now(),
+        );
+        await docRef.set(room.toJson());
+        return room;
+      } else {
+        await docRef.update({
+          'participants': FieldValue.arrayUnion([currentUid]),
+        });
+        return ConversationModel.fromJson({...snap.data()!, 'id': snap.id});
+      }
+    } catch (e) {
+      throw AppFailure.fromException(e);
     }
   }
 

@@ -10,12 +10,54 @@ import '../../../shared/widgets/cyber_card.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/status_badge.dart';
 
-class ConversationsScreen extends ConsumerWidget {
+class ConversationsScreen extends ConsumerStatefulWidget {
   const ConversationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ConversationsScreen> createState() =>
+      _ConversationsScreenState();
+}
+
+class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
+  bool _openingGroup = false;
+
+  Future<void> _openGroupRoom() async {
+    final uid = ref.read(currentUserProfileProvider).value?.uid ??
+        ref.read(authStateProvider).value?.uid;
+    if (uid == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please sign in first to join SOC chat.')),
+        );
+      }
+      return;
+    }
+
+    setState(() => _openingGroup = true);
+    try {
+      final room = await ref.read(chatServiceProvider).ensureGroupRoom(uid);
+      if (mounted) {
+        context.push('/chat-room', extra: room);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open Group Room: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingGroup = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final me = ref.watch(currentUserProfileProvider).value;
+    final authUid = ref.watch(authStateProvider).value?.uid;
+    final myUid = me?.uid ?? authUid;
+    final myName =
+        me?.fullName ?? ref.watch(authStateProvider).value?.displayName ?? 'Analyst';
+
     final convsAsync = ref.watch(conversationsProvider);
     final analystsAsync = ref.watch(allAnalystsProvider);
     final incomingCall = ref.watch(incomingCallProvider).value;
@@ -31,16 +73,7 @@ class ConversationsScreen extends ConsumerWidget {
           ],
           CyberCard(
             borderColor: AppColors.lime.withValues(alpha: 0.45),
-            onTap: me == null
-                ? null
-                : () async {
-                    final room = await ref
-                        .read(chatServiceProvider)
-                        .ensureGroupRoom(me.uid);
-                    if (context.mounted) {
-                      context.push('/chat-room', extra: room);
-                    }
-                  },
+            onTap: _openingGroup ? null : _openGroupRoom,
             child: Row(
               children: [
                 Container(
@@ -49,7 +82,16 @@ class ConversationsScreen extends ConsumerWidget {
                     color: AppColors.lime.withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.groups_rounded, color: AppColors.lime),
+                  child: _openingGroup
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.lime,
+                          ),
+                        )
+                      : const Icon(Icons.groups_rounded, color: AppColors.lime),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -85,7 +127,7 @@ class ConversationsScreen extends ConsumerWidget {
               onRetry: () => ref.invalidate(allAnalystsProvider),
             ),
             data: (users) {
-              final peers = users.where((u) => u.uid != me?.uid).toList();
+              final peers = users.where((u) => u.uid != myUid).toList();
               if (peers.isEmpty) {
                 return const CyberEmptyView(
                   icon: Icons.people_outline_rounded,
@@ -157,19 +199,28 @@ class ConversationsScreen extends ConsumerWidget {
                               color: AppColors.lime,
                             ),
                             tooltip: 'Message',
-                            onPressed: me == null
+                            onPressed: myUid == null
                                 ? null
                                 : () async {
-                                    final conv = await ref
-                                        .read(chatServiceProvider)
-                                        .getOrCreateDirectChat(
-                                          myUid: me.uid,
-                                          myName: me.fullName,
-                                          peerUid: peer.uid,
-                                          peerName: peer.fullName,
+                                    try {
+                                      final conv = await ref
+                                          .read(chatServiceProvider)
+                                          .getOrCreateDirectChat(
+                                            myUid: myUid,
+                                            myName: myName,
+                                            peerUid: peer.uid,
+                                            peerName: peer.fullName,
+                                          );
+                                      if (context.mounted) {
+                                        context.push('/chat-room', extra: conv);
+                                      }
+                                    } catch (e) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(content: Text(e.toString())),
                                         );
-                                    if (context.mounted) {
-                                      context.push('/chat-room', extra: conv);
+                                      }
                                     }
                                   },
                           ),
@@ -179,7 +230,7 @@ class ConversationsScreen extends ConsumerWidget {
                               color: AppColors.info,
                             ),
                             tooltip: 'Video Call',
-                            onPressed: me == null
+                            onPressed: myUid == null
                                 ? null
                                 : () => context.push(
                                       '/video-call',

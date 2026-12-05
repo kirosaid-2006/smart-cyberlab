@@ -31,23 +31,36 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   }
 
   Future<void> _sendText() async {
-    final user = ref.read(currentUserProfileProvider).value;
-    if (user == null || _msgCtrl.text.trim().isEmpty) return;
+    final profile = ref.read(currentUserProfileProvider).value;
+    final authUser = ref.read(authStateProvider).value;
+    final uid = profile?.uid ?? authUser?.uid;
+    final name = profile?.fullName ?? authUser?.displayName ?? 'Analyst';
+    if (uid == null || _msgCtrl.text.trim().isEmpty) return;
 
     final text = _msgCtrl.text;
     _msgCtrl.clear();
 
-    await ref.read(chatServiceProvider).sendTextMessage(
-          conversationId: widget.conversation.id,
-          senderId: user.uid,
-          senderName: user.fullName,
-          content: text,
-        );
+    try {
+      await ref.read(chatServiceProvider).sendTextMessage(
+            conversationId: widget.conversation.id,
+            senderId: uid,
+            senderName: name,
+            content: text,
+          );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
   }
 
   Future<void> _sendImage() async {
-    final user = ref.read(currentUserProfileProvider).value;
-    if (user == null) return;
+    final profile = ref.read(currentUserProfileProvider).value;
+    final authUser = ref.read(authStateProvider).value;
+    final uid = profile?.uid ?? authUser?.uid;
+    final name = profile?.fullName ?? authUser?.displayName ?? 'Analyst';
+    if (uid == null) return;
 
     final picked = await _picker.pickImage(
       source: ImageSource.gallery,
@@ -60,8 +73,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     try {
       await ref.read(chatServiceProvider).sendImageMessage(
             conversationId: widget.conversation.id,
-            senderId: user.uid,
-            senderName: user.fullName,
+            senderId: uid,
+            senderName: name,
             file: File(picked.path),
           );
     } catch (e) {
@@ -76,7 +89,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final me = ref.watch(currentUserProfileProvider).value;
+    final myUid = ref.watch(currentUserProfileProvider).value?.uid ??
+        ref.watch(authStateProvider).value?.uid;
     final messagesStream = ref
         .watch(chatServiceProvider)
         .watchMessages(widget.conversation.id);
@@ -101,10 +115,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                 }
 
                 final messages = snapshot.data ?? [];
-                if (me != null && messages.isNotEmpty) {
+                if (myUid != null && messages.isNotEmpty) {
                   ref.read(chatServiceProvider).markMessagesRead(
                         conversationId: widget.conversation.id,
-                        currentUid: me.uid,
+                        currentUid: myUid,
                         messages: messages,
                       );
                 }
@@ -123,7 +137,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final msg = messages[index];
-                    final isMine = msg.senderId == me?.uid;
+                    final isMine = msg.senderId == myUid;
                     final isRead = msg.readBy.length > 1;
                     final time = DateFormat('HH:mm').format(msg.createdAt);
 

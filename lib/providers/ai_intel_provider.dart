@@ -69,12 +69,14 @@ class AiAnalysisState {
   final bool isLoading;
   final GeminiAnalysisResult? geminiResult;
   final MlPrediction? mlResult;
+  final String? mlError;
   final String? error;
 
   const AiAnalysisState({
     this.isLoading = false,
     this.geminiResult,
     this.mlResult,
+    this.mlError,
     this.error,
   });
 }
@@ -88,6 +90,27 @@ class AiAnalysisNotifier extends Notifier<AiAnalysisState> {
   @override
   AiAnalysisState build() => const AiAnalysisState();
 
+  Future<void> runLocalMlOnly({
+    required String rawLogs,
+    List<double>? knownFeatures,
+  }) async {
+    final tflite = ref.read(tfliteServiceProvider);
+    try {
+      final features =
+          knownFeatures ?? tflite.extractFeaturesFromText(rawLogs);
+      final localMl = await tflite.classifyFeatures(features);
+      state = AiAnalysisState(
+        mlResult: localMl,
+        geminiResult: state.geminiResult,
+      );
+    } catch (e) {
+      state = AiAnalysisState(
+        mlError: 'On-device TFLite inference error: $e',
+        geminiResult: state.geminiResult,
+      );
+    }
+  }
+
   Future<void> runHybridAnalysis({
     required String title,
     required String rawLogs,
@@ -97,20 +120,28 @@ class AiAnalysisNotifier extends Notifier<AiAnalysisState> {
     final tflite = ref.read(tfliteServiceProvider);
 
     MlPrediction? localMl;
+    String? mlErr;
     try {
       final features =
           knownFeatures ?? tflite.extractFeaturesFromText(rawLogs);
       localMl = await tflite.classifyFeatures(features);
-    } catch (_) {}
+    } catch (e) {
+      mlErr = 'On-device TFLite inference error: $e';
+    }
 
     try {
       final gemini = await ref
           .read(geminiServiceProvider)
           .analyzeSecurityLogs(title: title, rawLogs: rawLogs);
-      state = AiAnalysisState(geminiResult: gemini, mlResult: localMl);
+      state = AiAnalysisState(
+        geminiResult: gemini,
+        mlResult: localMl,
+        mlError: mlErr,
+      );
     } catch (e) {
       state = AiAnalysisState(
         mlResult: localMl,
+        mlError: mlErr,
         error: AppFailure.fromException(e).message,
       );
     }
