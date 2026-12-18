@@ -12,7 +12,6 @@ import 'screens/auth_screens.dart';
 import 'screens/soc_screens.dart';
 import 'screens/social_screens.dart';
 import 'screens/workflow_screens.dart';
-import 'services/firebase_services.dart';
 import 'widgets/app_core.dart';
 import 'widgets/ui_widgets.dart';
 
@@ -70,14 +69,15 @@ Future<void> main() async {
     firebaseReady = true;
   } catch (_) {}
 
-  final notifications = NotificationService();
+  final container = ProviderContainer();
+  container.read(firebaseReadyProvider.notifier).markReady(firebaseReady);
+
+  final notifications = container.read(notificationServiceProvider);
   try {
     await notifications.init();
     if (firebaseReady) await notifications.registerPushNotifications();
   } catch (_) {}
 
-  final container = ProviderContainer();
-  container.read(firebaseReadyProvider.notifier).markReady(firebaseReady);
   runApp(UncontrolledProviderScope(container: container, child: const CyberLabApp()));
 }
 

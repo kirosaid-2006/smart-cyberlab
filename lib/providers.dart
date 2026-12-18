@@ -33,6 +33,7 @@ final socServiceProvider = Provider((_) => SocFirestoreService());
 final chatServiceProvider = Provider((_) => ChatService());
 final webrtcServiceProvider = Provider((_) => WebRtcService());
 final ocrServiceProvider = Provider((_) => OcrService());
+final notificationServiceProvider = Provider((_) => NotificationService());
 final geminiServiceProvider = Provider((ref) => GeminiService(keyService: ref.watch(secureKeyServiceProvider)));
 final nvdApiServiceProvider = Provider((ref) => NvdApiService(keyService: ref.watch(secureKeyServiceProvider)));
 final tfliteServiceProvider = Provider((ref) {
@@ -187,6 +188,13 @@ class SimulationNotifier extends Notifier<SimulationState> {
               await ref.read(socServiceProvider).createAlert(alert);
             } catch (_) {}
           }
+          try {
+            await ref.read(notificationServiceProvider).show(
+                  id: alert.alertId.hashCode,
+                  title: '${alert.severity} Alert • ${alert.ruleId}',
+                  body: alert.title,
+                );
+          } catch (_) {}
         }
         state = SimulationState(scenario: scn, emittedEvents: state.emittedEvents, generatedAlert: alert);
         return;

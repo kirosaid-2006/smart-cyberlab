@@ -261,14 +261,61 @@ class CyberErrorRetryView extends StatelessWidget {
       );
 }
 
-class MainShellScreen extends ConsumerWidget {
+class MainShellScreen extends ConsumerStatefulWidget {
   final StatefulNavigationShell navigationShell;
   const MainShellScreen({super.key, required this.navigationShell});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MainShellScreen> createState() => _MainShellScreenState();
+}
+
+class _MainShellScreenState extends ConsumerState<MainShellScreen> {
+  final _seenConvTime = <String, DateTime>{};
+  String? _notifiedCallId;
+  bool _convLoaded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final navigationShell = widget.navigationShell;
     final isOffline = ref.watch(isOfflineProvider).value ?? false;
     final incomingCall = ref.watch(incomingCallProvider).value;
+
+    ref.listen(incomingCallProvider, (_, next) {
+      final call = next.value;
+      if (call != null && call.callId != _notifiedCallId) {
+        _notifiedCallId = call.callId;
+        ref.read(notificationServiceProvider).show(
+              id: call.callId.hashCode,
+              title: 'Incoming Video Call',
+              body: '${call.callerName} is calling you on Smart CYBERLAB',
+            );
+      }
+    });
+
+    ref.listen(conversationsProvider, (_, next) {
+      final list = next.value;
+      if (list == null) return;
+      if (!_convLoaded) {
+        for (final c in list) {
+          _seenConvTime[c.id] = c.lastMessageAt;
+        }
+        _convLoaded = true;
+        return;
+      }
+      for (final c in list) {
+        final prev = _seenConvTime[c.id];
+        if (prev == null || c.lastMessageAt.isAfter(prev)) {
+          _seenConvTime[c.id] = c.lastMessageAt;
+          if (ModalRoute.of(context)?.isCurrent == true) {
+            ref.read(notificationServiceProvider).show(
+                  id: c.id.hashCode,
+                  title: c.title,
+                  body: c.lastMessage,
+                );
+          }
+        }
+      }
+    });
 
     return Scaffold(
       body: Column(

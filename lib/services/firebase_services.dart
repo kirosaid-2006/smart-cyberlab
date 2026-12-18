@@ -168,13 +168,23 @@ class StorageService {
 }
 
 class NotificationService {
+  static const _channel = AndroidNotificationChannel(
+    'cyberlab_alerts',
+    'CYBERLAB Alerts & Comms',
+    importance: Importance.high,
+  );
   final _local = FlutterLocalNotificationsPlugin();
+  bool _ready = false;
 
   Future<void> init() async {
     await _local.initialize(const InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       iOS: DarwinInitializationSettings(),
     ));
+    final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(_channel);
+    await android?.requestNotificationsPermission();
+    _ready = true;
   }
 
   Future<void> registerPushNotifications() async {
@@ -182,7 +192,24 @@ class NotificationService {
       final m = FirebaseMessaging.instance;
       await m.requestPermission();
       await m.register();
+      FirebaseMessaging.onMessage.listen((msg) {
+        final n = msg.notification;
+        if (n != null) show(id: msg.hashCode, title: n.title ?? 'Smart CYBERLAB', body: n.body ?? '');
+      });
     } catch (_) {}
+  }
+
+  Future<void> show({required int id, required String title, required String body}) async {
+    if (!_ready) return;
+    await _local.show(
+      id,
+      title,
+      body,
+      const NotificationDetails(
+        android: AndroidNotificationDetails('cyberlab_alerts', 'CYBERLAB Alerts & Comms', importance: Importance.high, priority: Priority.high),
+        iOS: DarwinNotificationDetails(),
+      ),
+    );
   }
 }
 
