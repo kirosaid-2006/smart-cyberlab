@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" role="img" aria-label="Smart CYBERLAB Banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B121F"/>
+      <stop offset="55%" stop-color="#111B2E"/>
+      <stop offset="100%" stop-color="#161F30"/>
+    </linearGradient>
+    <linearGradient id="limeGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9FEF00" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#9FEF00" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#9FEF00" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="scan" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9FEF00" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#9FEF00" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#9FEF00" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#273449" stroke-width="0.7" stroke-opacity="0.5"/>
+    </pattern>
+    <clipPath id="clip">
+      <rect width="960" height="220" rx="18"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#clip)">
+    <rect width="960" height="220" fill="url(#bg)"/>
+    <rect width="960" height="220" fill="url(#grid)"/>
+
+    <!-- Animated cyber scanline -->
+    <rect x="0" y="-60" width="960" height="55" fill="url(#scan)">
+      <animate attributeName="y" values="-60;240;-60" dur="5.5s" repeatCount="indefinite"/>
+    </rect>
+
+    <!-- Animated SOC radar rings (right side) -->
+    <g transform="translate(815, 110)">
+      <circle r="76" fill="none" stroke="#273449" stroke-width="1.2"/>
+      <circle r="52" fill="none" stroke="#273449" stroke-width="1.2" stroke-dasharray="6 4"/>
+      <circle r="28" fill="none" stroke="#9FEF00" stroke-width="1.2" stroke-opacity="0.5"/>
+      <line x1="-82" y1="0" x2="82" y2="0" stroke="#273449" stroke-width="0.8"/>
+      <line x1="0" y1="-82" x2="0" y2="82" stroke="#273449" stroke-width="0.8"/>
+      <g>
+        <path d="M 0 0 L 0 -76 A 76 76 0 0 1 58 -49 Z" fill="#9FEF00" fill-opacity="0.16"/>
+        <line x1="0" y1="0" x2="0" y2="-76" stroke="#9FEF00" stroke-width="2"/>
+        <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="4s" repeatCount="indefinite"/>
+      </g>
+      <!-- Threat blips -->
+      <circle cx="34" cy="-24" r="4" fill="#EF4444">
+        <animate attributeName="opacity" values="1;0.2;1" dur="1.6s" repeatCount="indefinite"/>
+        <animate attributeName="r" values="3.5;5.5;3.5" dur="1.6s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="-30" cy="30" r="3.5" fill="#9FEF00">
+        <animate attributeName="opacity" values="0.3;1;0.3" dur="2.2s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="0" cy="0" r="5" fill="#9FEF00"/>
+    </g>
+
+    <!-- Status pill -->
+    <g transform="translate(46, 36)">
+      <rect width="232" height="26" rx="13" fill="#212C42" stroke="#9FEF00" stroke-opacity="0.55"/>
+      <circle cx="16" cy="13" r="4.5" fill="#9FEF00">
+        <animate attributeName="opacity" values="1;0.3;1" dur="1.4s" repeatCount="indefinite"/>
+      </circle>
+      <text x="29" y="17.5" fill="#F1F5F9" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.9">SOC TRAINING PLATFORM</text>
+    </g>
+
+    <!-- Main title -->
+    <text x="46" y="114" fill="#F1F5F9" font-family="Segoe UI, Arial, sans-serif" font-size="48" font-weight="800" letter-spacing="-0.5">
+      Smart <tspan fill="#9FEF00">CYBERLAB</tspan>
+    </text>
+
+    <!-- Subtitle -->
+    <text x="48" y="148" fill="#94A3B8" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="500">
+      AI-Powered SOC Analyst Simulation • Flutter • Firebase • Gemini • TFLite • WebRTC
+    </text>
+
+    <!-- Terminal telemetry prompt line -->
+    <g transform="translate(48, 170)">
+      <text x="0" y="16" fill="#9FEF00" font-family="Consolas, monospace" font-size="13" font-weight="700">root@soc-lab:~$</text>
+      <text x="128" y="16" fill="#F1F5F9" font-family="Consolas, monospace" font-size="13">simulate --all-scenarios --ai=gemini+tflite</text>
+      <rect x="478" y="4" width="8" height="14" fill="#9FEF00">
+        <animate attributeName="opacity" values="1;0;1" dur="0.9s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+
+    <!-- Bottom animated accent line -->
+    <rect x="0" y="216" width="960" height="4" fill="#273449"/>
+    <rect x="0" y="216" width="320" height="4" fill="url(#limeGlow)">
+      <animate attributeName="x" values="-320;960" dur="3.2s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+  <rect x="0.75" y="0.75" width="958.5" height="218.5" rx="17.5" fill="none" stroke="#273449" stroke-width="1.5"/>
+</svg>
